@@ -1,0 +1,91 @@
+%%==============================================================
+%% Relatório técnico do vulnscan — SIN 451, UFV Campus de Rio Paranaíba
+%% Formatação: modelo de TCC de Sistemas de Informação da UFV-CRP
+%% (Rodrigo Smarzaro, 2014), via abntex2-UFV.sty sem alterações.
+%% Compilar com pdflatex (duas vezes, para o sumário).
+%%==============================================================
+
+\documentclass[
+	12pt,
+	openright,
+	oneside,
+	a4paper,
+	sumario=tradicional,
+	english,
+	brazil,
+	]{abntex2}
+
+\usepackage{abntex2-UFV}        % margens, recuo, capa e folha de rosto da UFV
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{indentfirst}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  framesep=4pt,
+  rulecolor=\color{gray!60},
+  backgroundcolor=\color{gray!6},
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {â}{{\^a}}1 {ô}{{\^o}}1
+           {—}{{---}}1 {…}{{\ldots}}1 {×}{{$\times$}}1
+}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{3em}  % evita linhas estouradas com nomes de código
+\sloppy
+
+% ---
+% Dados da capa e da folha de rosto
+% ---
+\titulo{vulnscan: detecção de vulnerabilidades web por heurística e por LLM, com avaliação empírica}
+\autor{Camila Ribeiro dos Santos -- 8802 \\ John Kauan Oliveira Passos -- 8149 \\ Arthur Roberto de Paula Neto -- 8079}
+\local{Rio Paranaíba}
+\data{2026}
+\orientador{[Professor(a)]}
+\instituicao{Universidade Federal de Viçosa}
+\campus{\emph{Campus} de Rio Paranaíba}
+\curso{Sistemas de Informação}
+\preambulo{Relatório técnico apresentado à disciplina SIN 451 da Universidade Federal de Viçosa, \emph{Campus} de Rio Paranaíba, como trabalho final.}
+
+\makeatletter
+\hypersetup{
+		pdftitle={\@title},
+		pdfauthor={\@author},
+		pdfcreator={LaTeX with abnTeX2},
+		colorlinks=true,
+		linkcolor=black,
+		citecolor=black,
+		urlcolor=blue,
+		bookmarksdepth=4
+}
+\makeatother
+
+\begin{document}
+\frenchspacing
+
+\pretextual
+\imprimircapa
+
+\textual
+\include{capitulos/01-introducao}
+\include{capitulos/02-sistema}
+\include{capitulos/03-funcionamento}
+\include{capitulos/04-experimento}
+\include{capitulos/05-resultados}
+\include{capitulos/06-problemas}
+\include{capitulos/07-conclusao}
+
+\end{document}

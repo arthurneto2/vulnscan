@@ -1,0 +1,55 @@
+\chapter{Problemas encontrados e soluções}
+
+\section{O LLM acusava tudo}
+
+Na primeira versão, o LLM respondeu ``vulnerável'' em todos os casos, às vezes com
+justificativas contraditórias (``401 Unauthorized'' e, mesmo assim, vulnerável). O JSON pedido
+começava pelo veredito: o modelo decidia primeiro e justificava depois. A solução foi inverter
+a ordem, pedindo primeiro o trecho de evidência e o raciocínio, e acrescentar a checagem de que
+a citação existe na resposta.
+
+\section{Modelos pequenos não entendem escape de HTML}
+
+Com o \emph{prompt} corrigido, um modelo de 7 bilhões de parâmetros ainda dava 33\% de falso
+positivo, sempre nos casos de XSS com saída escapada: ele citava \code{\&lt;script\&gt;} e
+concluía que a saída não estava escapada. Corrigir isso no código seria copiar a regra da
+heurística para dentro do LLM, o que invalidaria a comparação. Com o mesmo \emph{prompt}, o
+modelo de 14 bilhões zerou o falso positivo. Desde então, o mínimo é 14B, ao custo de ser
+cerca de seis vezes mais lento.
+
+\section{Os casos seguros do DVWA não chegavam à página}
+
+Os casos \code{impossible} do DVWA mostravam um redirecionamento, não a página protegida. O
+nível \code{impossible} exige um \emph{token} anti-CSRF novo a cada envio e, sem ele, redireciona
+antes de executar a consulta. O \emph{benchmark} passou a buscar o \emph{token} antes de cada
+envio. Refeito com a página real, o falso positivo do LLM continuou zero.
+
+\section{O \emph{payload} estava no caractere 195 mil}
+
+O XSS de DOM do Juice Shop falhou em todas as execuções, com o modelo afirmando que a saída
+tinha sido escapada. A página renderizada tem cerca de 206 mil caracteres, e o \emph{payload}
+aparece perto da posição 195 mil; o \emph{prompt} levava só os primeiros 4 KB. Passando a enviar
+os 4 KB ao redor do \emph{payload}, o caso passou de 6 erros em 6 para 6 acertos em 6.
+
+\section{Falhas do LLM contavam como resposta}
+
+Quando o modelo não respondia (tempo esgotado ou limite de uso do provedor), o veredito virava
+``não vulnerável'': um falso negativo num caso positivo, ou um acerto que não aconteceu num caso
+seguro. Esses casos passaram a ser contados como \emph{erro}, fora das métricas, e o cliente
+do provedor externo passou a tentar de novo, com espera, quando recebe recusa por limite.
+
+\section{Um ajuste no \emph{prompt} quebrou outro tipo de falha}
+
+Para o LLM entender o XSS de DOM, o \emph{prompt} passou a explicar os \code{alert} capturados
+no navegador. O caso foi corrigido, mas o modelo local começou a errar casos de API, que nem
+usam navegador. Um teste controlado, com a versão anterior e a nova lado a lado, mostrou a
+causa: uma frase alterada em todos os \emph{prompts} derrubou os acertos dos casos positivos
+de API de 9/9 para 2/9. A frase passou a aparecer só quando há \code{alert}, e os casos de API
+voltaram ao normal.
+
+\section{Lição}
+
+A maior parte dos ganhos do LLM não veio de trocar de modelo, mas de garantir que ele recebesse
+a evidência certa: a página real em vez de um redirecionamento, o trecho onde o \emph{payload}
+está, o \code{alert} explicado. E cada mudança no \emph{prompt} precisou ser medida de novo em
+todos os casos.

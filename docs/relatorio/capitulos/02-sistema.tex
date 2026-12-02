@@ -1,0 +1,78 @@
+\chapter{O sistema}
+
+\section{Uso}
+
+O vulnscan é uma aplicação de linha de comando distribuída como um único
+\code{vulnscan.jar}, com dois comandos.
+
+O \code{scan} ataca um alvo e gera um relatório:
+
+\begin{lstlisting}
+java -jar vulnscan.jar scan --target http://localhost:8080 --module sqli \
+     --detector both --header "Cookie: PHPSESSID=<sessão>; security=low"
+\end{lstlisting}
+
+\begin{itemize}
+  \item \code{--module}: \code{sqli}, \code{xss}, \code{xss-dom}, \code{xss-stored} ou
+        \code{api}. Sem a opção, roda todos.
+  \item \code{--detector}: \code{heuristic}, \code{llm} ou \code{both}. Com \code{both}, cada
+        achado aparece com o veredito de cada detector.
+  \item \code{--llm}: \code{ollama} (modelo local, padrão) ou \code{api} (provedor externo).
+  \item \code{--format}: relatório em Markdown, JSON ou HTML.
+\end{itemize}
+
+Cada achado do relatório traz o tipo da falha, o veredito, a confiança, a justificativa, o
+\emph{payload} usado e a requisição e a resposta reais.
+
+O \code{benchmark} roda o experimento: executa cada caso do gabarito com os dois detectores,
+compara os vereditos com a resposta esperada e grava as métricas em CSV.
+
+\section{Arquitetura}
+
+O sistema segue a arquitetura hexagonal. O núcleo (domínio) contém a lógica do scanner, os
+módulos de ataque e os detectores, e não depende de rede, disco, navegador ou IA: ele fala com
+o mundo externo só por três interfaces, \code{HttpClient}, \code{LlmClient} e
+\code{ReportWriter}. As implementações concretas ficam fora do núcleo
+(\autoref{fig:arquitetura}).
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\small,
+      box/.style={draw, rounded corners=2pt, minimum height=9mm, inner sep=4pt, align=center},
+      port/.style={box, fill=gray!15, minimum width=3.6cm},
+      adp/.style={box, fill=blue!8, minimum width=3.6cm, font=\footnotesize},
+      dom/.style={box, fill=orange!12},
+      arr/.style={-{Stealth[length=2mm]}, thick}]
+    \node[box] (cli) at (-3.9,0) {Linha de comando};
+    \node[box] (app) at (1.3,0) {Aplicação\\\scriptsize monta e liga os componentes};
+    \node[dom, text width=11.6cm] (dom) at (0,-2.1) {\textbf{Domínio}\\[2pt]
+       \scriptsize Scanner \quad módulos de ataque (SQLi, XSS, XSS de DOM, XSS armazenado, API) \\
+       \scriptsize detectores (heurística e LLM)};
+    \node[port] (phttp) at (-4.1,-4.1) {\code{HttpClient}};
+    \node[port] (pllm)  at (0,-4.1)    {\code{LlmClient}};
+    \node[port] (prep)  at (4.1,-4.1)  {\code{ReportWriter}};
+    \node[adp] (ahttp) at (-4.1,-5.9) {cliente HTTP do Java};
+    \node[adp] (allm)  at (0,-5.9)    {Ollama (local)\\ou API externa};
+    \node[adp] (arep)  at (4.1,-5.9)  {relatório Markdown,\\JSON ou HTML};
+    \draw[arr] (cli) -- (app);
+    \draw[arr] (app) -- (app |- dom.north);
+    \draw[arr] (dom.south -| phttp) -- (phttp);
+    \draw[arr] (dom.south -| pllm) -- (pllm);
+    \draw[arr] (dom.south -| prep) -- (prep);
+    \draw[arr, dashed] (ahttp) -- node[right, font=\scriptsize]{implementa} (phttp);
+    \draw[arr, dashed] (allm) -- (pllm);
+    \draw[arr, dashed] (arep) -- (prep);
+  \end{tikzpicture}
+  \caption{Arquitetura do vulnscan.}\label{fig:arquitetura}
+\end{figure}
+
+A escolha serve ao experimento: comparar heurística e LLM é só trocar a implementação do
+detector, e todo o resto do caminho (o ataque, a requisição, a evidência) é idêntico para os
+dois. Também permitiu acrescentar um segundo provedor de IA sem mexer no núcleo.
+
+\section{Tecnologias}
+
+Java 21 com Maven; picocli para a linha de comando; Jackson para JSON e YAML; Selenium com
+Chrome \emph{headless} para os casos que precisam de navegador; JUnit 5 para os 402 testes
+automatizados; Docker Compose para o laboratório; e Ollama para rodar o LLM localmente.

@@ -1,0 +1,85 @@
+\chapter{Resultados}
+
+\section{Resultado geral}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Resultado: 16 casos $\times$ 3 execuções (48 vereditos por detector)}\label{tab:referencia}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrrrrrrr}
+    \toprule
+    \textbf{Detector} & \textbf{VP} & \textbf{FP} & \textbf{VN} & \textbf{FN} & \textbf{Erro} &
+      \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{Mediana} \\
+    \midrule
+    Heurística                 & 27 & 0 & 21 & 0 & 0 & 1,000 & 1,000 & 1,000 & $<$ 0,1 s \\
+    LLM local (Qwen 14B)       & 25 & 0 & 21 & 2 & 0 & 1,000 & 0,926 & 0,962 & 18,7 s \\
+    LLM externo (Nemotron)     & 26 & 0 & 15 & 0 & 7 & 1,000 & 1,000 & 1,000$^{*}$ & 17,1 s \\
+    \bottomrule
+  \end{tabular}
+  \par\smallskip
+  {\footnotesize $^{*}$Sobre 41 dos 48 vereditos: em 7 casos o provedor recusou a requisição
+  por limite de uso do plano gratuito.}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Nenhum falso positivo do LLM.} Os dois modelos acertaram todos os casos
+        seguros que julgaram, inclusive os feitos para enganar, como o \emph{payload} de XSS
+        devolvido escapado.
+  \item \textbf{Os dois erros do modelo local são o mesmo caso}: o acesso à cesta de compras
+        de outro usuário, que falhou em 2 das 3 execuções. A resposta é um 200 normal com os
+        dados da cesta, e nem sempre o modelo percebe que o acesso era indevido.
+  \item \textbf{A heurística acertou tudo}, em menos de um décimo de segundo por caso.
+\end{itemize}
+
+\section{Por tipo de falha}
+
+\begin{table}[htbp]
+  \centering
+  \caption{LLM local por tipo de falha}\label{tab:portipo}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    \textbf{Tipo} & \textbf{VP} & \textbf{FP} & \textbf{VN} & \textbf{FN} & \textbf{F1} \\
+    \midrule
+    SQL \emph{injection}               & 6 & 0 & 3 & 0 & 1,000 \\
+    XSS refletido e de DOM             & 9 & 0 & 9 & 0 & 1,000 \\
+    XSS armazenado                     & 3 & 0 & 3 & 0 & 1,000 \\
+    Autenticação                       & 3 & 0 & 3 & 0 & 1,000 \\
+    Controle de acesso                 & 4 & 0 & 3 & 2 & 0,800 \\
+    \midrule
+    \textbf{Total}                     & 25 & 0 & 21 & 2 & 0,962 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Tempo}
+
+O LLM é mais de cem vezes mais lento: a mediana por caso foi de 59 ms na heurística e de
+18,7 s no modelo local, chegando a 107 s no caso mais demorado, porque cada \emph{payload}
+enviado é uma chamada ao modelo. Parte disso vem do \emph{hardware}: a GPU de 6 GB usada
+comporta menos da metade do modelo, e o resto roda no processador.
+
+\section{Demonstração}
+
+O exemplo mais simples é o ataque de SQL \emph{injection} no DVWA, com o mesmo comando nos
+dois níveis de segurança e os dois detectores ligados:
+
+\begin{itemize}
+  \item \textbf{Nível \code{low}:} os dois detectores acusaram a falha. A heurística, pela
+        mensagem de erro do MySQL (confiança 0,90). O LLM, com confiança 1,00 e a própria
+        justificativa: \emph{``The response body contains a clear SQL syntax error message,
+        indicating that the payload caused an error in the SQL query.''}
+  \item \textbf{Nível \code{impossible}:} nenhum achado. Com o mesmo \emph{payload}, nenhum
+        dos dois detectores acusou falha.
+\end{itemize}
+
+\begin{lstlisting}
+### 1. SQL_INJECTION — HIGH
+- Veredito: vulnerável (confiança 0.90, detector `heuristic`)
+- Justificativa: assinatura de erro de SQL na resposta: MySQL
+
+### 2. SQL_INJECTION — HIGH
+- Veredito: vulnerável (confiança 1.00, detector `llm`)
+- Justificativa: The response body contains a clear SQL syntax error
+  message, indicating that the payload caused an error in the SQL query.
+\end{lstlisting}
