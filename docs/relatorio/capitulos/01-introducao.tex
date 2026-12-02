@@ -1,67 +1,23 @@
-\chapter{Introdução}\label{cap:introducao}
+\chapter{Introdução}
 
-Scanners automáticos de vulnerabilidades web enviam requisições maliciosas a uma aplicação e
-decidem, olhando a resposta, se houve falha. Essa decisão costuma ser feita por
-\emph{heurísticas}: assinaturas fixas, como uma mensagem de erro do banco de dados ou o
-\emph{payload} refletido sem escape no HTML. As heurísticas são rápidas e determinísticas,
-mas têm dois problemas conhecidos: deixam passar o que não está na regra e acusam o que se
-parece com a regra sem ser falha. O segundo caso, o \emph{falso positivo}, é o mais caro na
-prática, porque cada alarme falso consome o tempo de alguém para ser descartado.
+Scanners de vulnerabilidades web enviam requisições maliciosas a uma aplicação e decidem,
+olhando a resposta, se houve falha. Normalmente essa decisão é feita por regras fixas, as
+\emph{heurísticas}: uma mensagem de erro do banco de dados na página, ou o \emph{payload}
+devolvido sem escape no HTML. Heurísticas são rápidas e previsíveis, mas acusam tudo o que se
+parece com a regra, mesmo quando não é falha. Esse \emph{falso positivo} é o erro mais caro na
+prática, porque alguém precisa perder tempo para descartá-lo.
 
-Modelos de linguagem de grande porte (LLMs) leem a resposta inteira e o contexto da
-requisição, e por isso poderiam julgar melhor os casos ambíguos. Por outro lado, são lentos,
-não determinísticos e podem ``alucinar'' uma evidência que não existe. Se um LLM ajuda ou
-atrapalha nessa tarefa é uma pergunta empírica.
+Um modelo de linguagem (LLM) consegue ler a resposta inteira e o contexto da requisição, e
+por isso poderia julgar melhor os casos ambíguos. Em compensação, é lento, não determinístico
+e pode inventar uma evidência que não existe.
 
-\section{Proposta}
+Este trabalho construiu o \textbf{vulnscan}, um scanner de vulnerabilidades web em Java que
+julga cada caso das duas formas, com a mesma evidência: por um \textbf{detector heurístico} e
+por um \textbf{detector baseado em LLM}. Os dois são comparados contra um \textbf{gabarito} de
+casos com resposta conhecida, num laboratório local de aplicações propositalmente vulneráveis.
 
-Este trabalho construiu o \textbf{vulnscan}, um scanner de vulnerabilidades web próprio,
-escrito em Java, que decide cada caso de duas formas, com a mesma evidência:
+O objetivo é medir, de forma reproduzível, se um LLM executado localmente julga os achados de
+um scanner tão bem quanto uma heurística, e em especial se reduz falsos positivos.
 
-\begin{itemize}
-  \item um \textbf{detector heurístico}, com regras fixas por tipo de falha;
-  \item um \textbf{detector por LLM}, que recebe a requisição e a resposta e devolve um
-        veredito estruturado com a evidência citada.
-\end{itemize}
-
-Os dois detectores são comparados contra um \textbf{gabarito} de casos cuja resposta
-correta é conhecida, num laboratório local com aplicações propositalmente vulneráveis. A
-comparação é o produto central do trabalho; o scanner é o instrumento que a torna possível.
-
-\section{Objetivos}
-
-O objetivo geral é medir, com um protocolo reproduzível, se um LLM executado localmente
-consegue julgar achados de um scanner com a mesma qualidade de uma heurística, e em especial
-se reduz falsos positivos.
-
-Os objetivos específicos são:
-
-\begin{enumerate}
-  \item implementar um scanner com três classes de falha: injeção de SQL, XSS (refletido,
-        armazenado e de DOM) e falhas de autenticação e autorização em API REST;
-  \item implementar os dois detectores atrás da mesma interface, de modo que trocar um pelo
-        outro não mude nada no restante do sistema;
-  \item montar um gabarito com casos positivos e negativos, já que sem negativos não se mede
-        falso positivo;
-  \item medir precisão, \emph{recall}, F1, taxa de falso positivo e tempo de cada detector, em
-        execuções repetidas;
-  \item registrar os problemas encontrados e as decisões tomadas, com a justificativa de
-        cada uma.
-\end{enumerate}
-
-\section{Escopo e segurança}
-
-O scanner só aponta para \code{localhost}: as aplicações-alvo rodam em contêineres Docker
-publicados apenas em \code{127.0.0.1}. Ele nunca é usado contra sistemas reais. Por padrão,
-a IA também é local (Ollama); a alternativa via API recebe a chave apenas por variável de
-ambiente, nunca por arquivo, argumento, log ou relatório.
-
-\section{Organização do relatório}
-
-O \autoref{cap:visao} mostra o que o vulnscan faz e como é usado. O
-\autoref{cap:construcao} descreve o processo de desenvolvimento e a arquitetura, e o
-\autoref{cap:funcionamento} explica cada parte da execução: alvos, módulos de ataque e os
-dois detectores. O \autoref{cap:experimento} apresenta o gabarito e o protocolo, e o
-\autoref{cap:resultados}, os resultados. O \autoref{cap:problemas} reúne os problemas
-encontrados e as soluções, o \autoref{cap:limitacoes} discute as limitações e o
-\autoref{cap:conclusao} conclui.
+O scanner cobre três classes de falha: injeção de SQL; XSS refletido, armazenado e de DOM; e
+falhas de autenticação e autorização em API REST. Ele só ataca alvos em \code{localhost}.

@@ -1,11 +1,11 @@
 # Relatório técnico (LaTeX)
 
 Relatório final do vulnscan, na formatação do modelo de TCC de Sistemas de Informação da
-UFV-CRP (`abntex2-UFV.sty` sem alterações: capa, folha de rosto, margens, fonte). O
-conteúdo segue a estrutura de relatório técnico, não a de TCC.
+UFV-CRP (`abntex2-UFV.sty` sem alterações: capa, margens, fonte). Relatório direto: capa e
+sete capítulos, sem folha de rosto, sumário ou apêndices.
 
-- `relatorio.tex`: documento principal (capa, folha de rosto, sumário, capítulos).
-- `capitulos/`: um arquivo por capítulo e por apêndice.
+- `relatorio.tex`: documento principal (capa e capítulos).
+- `capitulos/`: um arquivo por capítulo.
 - `abntex2-UFV.sty`, `LogoUFV.png`: do modelo da UFV.
 
 ## Compilar
@@ -29,8 +29,7 @@ arquivos e, em **Menu → Main document**, escolha `relatorio.tex`. O compilador
 
 ## Antes de entregar
 
-- Preencher `\autor{[Autores]}` e `\orientador{[Professor(a)]}` em `relatorio.tex`.
-- Conferir o texto do `\preambulo` (nome exato da disciplina).
+- Preencher `\autor{[Autores]}` em `relatorio.tex` (é o único marcador que aparece na capa).
 - Os números vêm de `docs/experiment.md`, dos CSVs locais das rodadas de referência
   (`experiments/results/`, não versionado) e do `git log`; se uma
-  rodada nova for feita, atualizar as tabelas dos capítulos 6 e 7.
+  rodada nova for feita, atualizar as tabelas do capítulo 5.

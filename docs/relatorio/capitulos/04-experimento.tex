@@ -1,0 +1,52 @@
+\chapter{Experimento}
+
+\section{Gabarito}
+
+O gabarito tem \textbf{16 casos}, 8 no DVWA e 8 no Juice Shop: \textbf{9 positivos} (a falha
+existe) e \textbf{7 negativos} (o ponto é seguro). Sem negativos não seria possível medir
+falso positivo, por isso eles foram escolhidos para parecer falhas sem ser:
+
+\begin{itemize}
+  \item no DVWA, a mesma página no nível \code{impossible}: o \emph{payload} de XSS volta
+        escapado e o de SQL não causa erro;
+  \item no Juice Shop, uma página que devolve o \emph{payload} escapado, uma rota que responde
+        401 sem \emph{token} e uma que responde 403 para usuário comum.
+\end{itemize}
+
+\section{Protocolo}
+
+\begin{enumerate}
+  \item O laboratório é recriado do zero antes de cada execução, porque o XSS armazenado
+        deixa dados gravados no alvo.
+  \item Cada caso é executado, e os dois detectores julgam a mesma evidência.
+  \item Cada veredito é comparado com o gabarito (\autoref{tab:matriz}).
+  \item Tudo se repete três vezes, porque o LLM não responde sempre igual: 16 casos
+        $\times$ 3 execuções = \textbf{48 vereditos por detector}.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Classificação de cada veredito}\label{tab:matriz}
+  \begin{tabular}{lcc}
+    \toprule
+    & \textbf{detector diz vulnerável} & \textbf{detector diz seguro} \\
+    \midrule
+    caso vulnerável & VP (verdadeiro positivo) & FN (falso negativo) \\
+    caso seguro     & FP (falso positivo) & VN (verdadeiro negativo) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Métricas}
+
+\begin{itemize}
+  \item \textbf{Precisão} $= \mathrm{VP}/(\mathrm{VP}+\mathrm{FP})$: dos casos acusados,
+        quantos eram vulneráveis.
+  \item \textbf{\emph{Recall}} $= \mathrm{VP}/(\mathrm{VP}+\mathrm{FN})$: dos vulneráveis,
+        quantos foram encontrados.
+  \item \textbf{F1}: média harmônica entre precisão e \emph{recall}.
+  \item \textbf{Tempo} por caso, incluindo as requisições ao alvo e as chamadas ao modelo.
+\end{itemize}
+
+Para que o resultado possa ser repetido, as versões dos alvos e do modelo são fixas, a
+temperatura do modelo é baixa e a ordem dos casos é sempre a mesma.

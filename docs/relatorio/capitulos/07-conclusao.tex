@@ -1,0 +1,41 @@
+\chapter{Conclusão}
+
+O vulnscan é um scanner funcional, com três classes de falha, dois detectores
+intercambiáveis e um experimento reproduzível. Os resultados mostram que:
+
+\begin{itemize}
+  \item \textbf{um LLM a partir de 14B é preciso e conservador}: nenhum falso positivo,
+        inclusive nos casos seguros feitos para enganar;
+  \item \textbf{modelos de 7B não servem} para a tarefa, porque erram de forma sistemática o
+        escape de HTML;
+  \item \textbf{neste gabarito, a heurística foi imbatível}: F1 1,000 em menos de um décimo de
+        segundo, contra F1 0,962 e cerca de 19 s do LLM local;
+  \item \textbf{o LLM explica cada achado}, citando o trecho da resposta que o sustenta, o que
+        a heurística não faz.
+\end{itemize}
+
+Como a heurística também não teve falsos positivos, não foi possível mostrar que o LLM os
+reduz. O que se pode afirmar é que ele não os aumentou e acertou casos ambíguos sem regras
+escritas para eles. Hoje, o LLM serve melhor como \textbf{segunda opinião e gerador de
+justificativa} do que como substituto das regras.
+
+\section{Limitações}
+
+\begin{itemize}
+  \item O gabarito é pequeno (16 casos) e foi montado pela mesma equipe que escreveu as regras
+        da heurística, o que pode explicar o F1 perfeito dela.
+  \item Alguns ajustes do detector LLM foram feitos depois de ver erros nesses mesmos casos;
+        sem um conjunto de teste separado, os números do LLM podem estar otimistas.
+  \item Três execuções mostram a variação do LLM, mas não bastam para uma análise estatística.
+  \item O modelo externo pode ser atualizado pelo provedor sem aviso, por isso a referência do
+        trabalho é o modelo local.
+\end{itemize}
+
+\section{Próximos passos}
+
+\begin{itemize}
+  \item Testar com casos nunca vistos durante o desenvolvimento, montados por outra pessoa.
+  \item Incluir casos em que a heurística falhe por construção, onde a vantagem do LLM pode
+        aparecer.
+  \item Chamar o LLM só quando a heurística tiver baixa confiança, reduzindo o custo em tempo.
+\end{itemize}

@@ -35,6 +35,14 @@ relatório técnico, sem a estrutura de TCC.
   9. Conclusão.
   - Apêndices: gabarito completo e comandos de reprodução.
 
+### Revisão 2 (2026-12-02, a pedido do usuário)
+
+Relatório mais direto: sai a folha de rosto, o sumário, os apêndices, a linha do tempo, o
+processo de desenvolvimento, a organização do relatório e a evolução entre rodadas; saem as
+citações a issues, arquivos e fontes que não ajudam a entender o sistema. Ficam a capa e sete
+capítulos: introdução, o sistema (uso, arquitetura, tecnologias), funcionamento, experimento,
+resultados (com a demonstração), problemas e soluções, conclusão (com limitações).
+
 ## Fora do escopo
 
 - Código Java, `docs/` existentes e o deck de slides não mudam.

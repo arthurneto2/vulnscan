@@ -1,0 +1,125 @@
+\chapter{Funcionamento}
+
+Cada caso segue o mesmo caminho (\autoref{fig:fluxo}): um módulo de ataque envia o
+\emph{payload} ao alvo, guarda a requisição e a resposta como \emph{evidência} e a entrega aos
+detectores. Cada detector devolve um veredito: vulnerável ou não, com uma confiança e uma
+justificativa.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\small,
+      box/.style={draw, rounded corners=2pt, minimum height=11mm, inner sep=3pt, align=center},
+      arr/.style={-{Stealth[length=2mm]}, thick}]
+    \node[box, text width=2.1cm] (alvo) at (0,0) {Alvo\\\scriptsize DVWA ou Juice Shop};
+    \node[box, text width=2.1cm] (mod) at (3.9,0) {Módulo de ataque};
+    \node[box, text width=2.3cm] (ev) at (7.2,0) {Evidência\\\scriptsize requisição e resposta};
+    \node[box, fill=orange!12, text width=2.0cm] (heu) at (10.4,1.1) {Heurística\\\scriptsize regras fixas};
+    \node[box, fill=blue!8, text width=2.0cm] (llm) at (10.4,-1.1) {LLM\\\scriptsize \emph{prompt} e JSON};
+    \node[box, text width=2.2cm] (ver) at (13.5,0) {Veredito\\\scriptsize sim/não, confiança e justificativa};
+    \draw[arr] ([yshift=2.5mm]mod.west) -- node[above, font=\scriptsize]{\emph{payload}} ([yshift=2.5mm]alvo.east);
+    \draw[arr] ([yshift=-2.5mm]alvo.east) -- node[below, font=\scriptsize]{resposta} ([yshift=-2.5mm]mod.west);
+    \draw[arr] (mod) -- (ev);
+    \draw[arr] (ev.east) -- (heu.west);
+    \draw[arr] (ev.east) -- (llm.west);
+    \draw[arr] (heu.east) -- (ver.west);
+    \draw[arr] (llm.east) -- (ver.west);
+  \end{tikzpicture}
+  \caption{Caminho de um caso. Os dois detectores recebem a mesma evidência.}\label{fig:fluxo}
+\end{figure}
+
+\section{Laboratório de alvos}
+
+Os alvos são duas aplicações propositalmente vulneráveis, em contêineres Docker acessíveis
+só pela própria máquina:
+
+\begin{itemize}
+  \item \textbf{DVWA}, uma aplicação PHP com nível de segurança configurável. No nível
+        \code{low} as páginas são vulneráveis; no nível \code{impossible} as mesmas páginas
+        são protegidas. Isso dá pares naturais de caso positivo e negativo: mesma página,
+        mesmo ataque, só a defesa muda.
+  \item \textbf{OWASP Juice Shop}, uma loja com API REST, usada para busca injetável, XSS de
+        DOM e falhas de autenticação e autorização.
+\end{itemize}
+
+As versões das imagens são fixas, para que o experimento possa ser repetido com os mesmos
+alvos.
+
+\section{Módulos de ataque}
+
+\begin{description}
+  \item[SQL \emph{injection}.] Envia cinco \emph{payloads}: aspas simples, aspas duplas, duas
+        condições sempre verdadeiras (\code{' OR '1'='1}) e um atraso proposital
+        (\code{SLEEP(5)}). Para no primeiro que der positivo.
+  \item[XSS refletido.] Envia quatro \emph{payloads} (\code{<script>}, \code{<svg onload>},
+        \code{<img onerror>} e uma quebra de atributo), cada um com um \textbf{marcador}
+        único. O marcador permite achar o \emph{payload} na resposta e provar, quando um
+        \code{alert} dispara, que foi ele que executou.
+  \item[XSS de DOM e armazenado.] Essas falhas só aparecem quando o JavaScript da página
+        roda, então o módulo abre a página num navegador real (Chrome \emph{headless}) e
+        captura a página renderizada e os \code{alert} que dispararam. No armazenado, o
+        \emph{payload} é gravado antes no livro de visitas do DVWA.
+  \item[Autenticação e autorização.] Cada caso é uma requisição indevida de propósito: sem
+        \emph{token}, com \emph{token} de usuário comum num recurso de administrador, ou com
+        o \emph{token} de um usuário acessando dados de outro.
+\end{description}
+
+\section{Detector heurístico}
+
+Regras fixas por tipo de falha:
+
+\begin{itemize}
+  \item \textbf{SQLi:} mensagem de erro de banco de dados na resposta, ou resposta atrasada
+        5 s ou mais com o \emph{payload} de atraso $\Rightarrow$ vulnerável.
+  \item \textbf{XSS:} \code{alert} com o marcador disparado no navegador, ou \emph{payload}
+        devolvido sem escape numa página HTML $\Rightarrow$ vulnerável; devolvido escapado
+        (\code{\&lt;script\&gt;}) $\Rightarrow$ seguro.
+  \item \textbf{Autenticação e autorização:} 401 ou 403 $\Rightarrow$ seguro; resposta 2xx
+        com dados onde se esperava bloqueio $\Rightarrow$ vulnerável.
+\end{itemize}
+
+É determinística e responde em milissegundos, mas só enxerga o que está escrito na regra.
+
+\section{Detector por LLM}
+
+O detector por LLM recebe a mesma evidência, monta um \emph{prompt}, envia ao modelo e
+transforma a resposta num veredito.
+
+\textbf{O \emph{prompt}} tem quatro partes:
+
+\begin{enumerate}
+  \item \textbf{Papel:} o modelo é um analista revisando um teste automatizado, e ``não
+        vulnerável'' é uma resposta normal quando falta evidência.
+  \item \textbf{Critério:} o que conta como evidência para aquele tipo de falha. Por exemplo,
+        em XSS, \code{\&lt;} e \code{\&gt;} significam que a saída foi escapada.
+  \item \textbf{Evidência:} o \emph{payload}, a requisição, o status, os cabeçalhos e até 4 KB
+        do corpo da resposta.
+  \item \textbf{Formato:} um JSON com os campos nesta ordem:
+\end{enumerate}
+
+\begin{lstlisting}
+{ "evidence":   "You have an error in your SQL syntax",
+  "rationale":  "The response contains a MySQL syntax error ...",
+  "vulnerable": true,
+  "confidence": 0.82 }
+\end{lstlisting}
+
+A ordem importa: pedindo primeiro o trecho de evidência e o raciocínio, o veredito passa a
+decorrer deles, em vez de vir antes e ser justificado depois.
+
+\textbf{Trecho do corpo.} Quando a resposta passa de 4 KB, o detector não manda o começo, e
+sim os 4 KB ao redor de onde o \emph{payload} aparece. Assim o modelo sempre vê a parte da
+resposta que importa.
+
+\textbf{Checagem da citação.} Se o modelo disser ``vulnerável'', o trecho citado em
+\code{evidence} precisa existir de fato na resposta. Se não existir, o veredito é rebaixado
+para ``não vulnerável''. Isso impede que uma evidência inventada vire um achado.
+
+\textbf{Robustez.} Se a resposta do modelo não for um JSON válido, ou se o modelo não
+responder em 120 s, o detector não interrompe o scan: devolve um veredito de baixa confiança,
+e o experimento conta o caso como erro, separado dos acertos e falhas.
+
+\textbf{Modelos.} Por padrão, o modelo roda localmente no Ollama: Qwen2.5 com 14 bilhões de
+parâmetros, com temperatura baixa (0,1). Como alternativa, o vulnscan aceita um provedor
+externo; o usado foi o Nemotron Ultra, da NVIDIA, no plano gratuito. A chave de acesso fica só
+numa variável de ambiente e nunca aparece em arquivo, log ou relatório.
