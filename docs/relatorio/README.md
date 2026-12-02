@@ -29,7 +29,6 @@ arquivos e, em **Menu → Main document**, escolha `relatorio.tex`. O compilador
 
 ## Antes de entregar
 
-- Preencher `\autor{[Autores]}` em `relatorio.tex` (é o único marcador que aparece na capa).
 - Os números vêm de `docs/experiment.md`, dos CSVs locais das rodadas de referência
   (`experiments/results/`, não versionado) e do `git log`; se uma
   rodada nova for feita, atualizar as tabelas do capítulo 5.
