@@ -73,6 +73,7 @@ para parecer falhas sem ser:
         acabou e a geração caiu de 5,4 para 0,7 \emph{tokens}/s. Essa rodada foi descartada.
   \item Máquina na tomada e impedida de suspender durante as rodadas
         (\code{systemd-inhibit}).
-  \item Cada rodada guarda os CSVs, o \emph{commit} usado e o horário em
-        \code{experiments/results/}.
+  \item Cada rodada guarda os CSVs, o \emph{commit} usado e o horário numa pasta própria
+        em \code{experiments/results/}, e a tabela resultante é registrada em
+        \code{docs/experiment.md}.
 \end{itemize}

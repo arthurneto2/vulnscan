@@ -31,6 +31,6 @@ java -jar target/vulnscan.jar benchmark \
      --ground-truth experiments/ground_truth.yaml --runs 3 --reset --llm api
 \end{lstlisting}
 
-Os resultados de todas as rodadas citadas neste relatório, com os CSVs por execução, o
-\emph{commit} e o horário de cada uma, estão em \code{experiments/results/}. O protocolo
-completo e o histórico das rodadas estão em \code{docs/experiment.md}.
+Cada rodada grava seus CSVs em \code{experiments/results/<rodada>/}, uma pasta local que não
+é versionada. As tabelas de todas as rodadas citadas neste relatório, com o \emph{commit} de
+cada uma, estão registradas em \code{docs/experiment.md}, junto com o protocolo completo.

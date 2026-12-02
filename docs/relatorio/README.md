@@ -31,5 +31,6 @@ arquivos e, em **Menu → Main document**, escolha `relatorio.tex`. O compilador
 
 - Preencher `\autor{[Autores]}` e `\orientador{[Professor(a)]}` em `relatorio.tex`.
 - Conferir o texto do `\preambulo` (nome exato da disciplina).
-- Os números vêm de `docs/experiment.md`, `experiments/results/` e do `git log`; se uma
+- Os números vêm de `docs/experiment.md`, dos CSVs locais das rodadas de referência
+  (`experiments/results/`, não versionado) e do `git log`; se uma
   rodada nova for feita, atualizar as tabelas dos capítulos 6 e 7.
