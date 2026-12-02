@@ -15,5 +15,5 @@ PR #88). Só muda documentação e a versão, então não há ciclo red/green.
   pós-#83.
 - [x] **4. `docs/build-order.md`**: marcar os 4 itens.
 - [x] **5. `mvn clean verify`**, commit, PR.
-- [ ] **6. Depois do merge:** tag `v0.2.0` no `main`, `git push origin v0.2.0` e conferir o
+- [x] **6. Depois do merge:** tag `v0.2.0` no `main`, `git push origin v0.2.0` e conferir o
   workflow `Release` e os arquivos do Release.
