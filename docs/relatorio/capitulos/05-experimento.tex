@@ -1,0 +1,78 @@
+\chapter{Experimento}\label{cap:experimento}
+
+\section{Gabarito}
+
+O gabarito (\code{experiments/ground\_truth.yaml}) lista \textbf{16 casos}: 8 no DVWA e 8 no
+Juice Shop, sendo \textbf{9 positivos} (a falha existe) e \textbf{7 negativos} (o ponto é
+seguro). Cada caso diz o alvo, a URL, o tipo de falha, o nível de segurança ou o modo de
+autenticação, e a resposta esperada. A lista completa está no \autoref{ap:gabarito}.
+
+Os negativos são o que torna o experimento possível. Sem eles não há como medir falso
+positivo, que é justamente onde se esperava que a IA ajudasse. Por isso eles foram escolhidos
+para parecer falhas sem ser:
+
+\begin{itemize}
+  \item no DVWA, os pares \code{low}/\code{impossible} usam a mesma URL e o mesmo
+        \emph{payload}: no \code{impossible}, o \emph{payload} de XSS volta escapado na página
+        e o de SQLi não causa erro;
+  \item no Juice Shop, \code{/redirect?to=} reflete o \emph{payload}, mas escapado;
+        \code{/api/Users} sem \emph{token} devolve 401; e o histórico de pedidos devolve 403
+        para usuário comum.
+\end{itemize}
+
+\section{Protocolo}
+
+\begin{enumerate}
+  \item Subir o laboratório no estado de fábrica. Com \code{benchmark --reset}, o próprio
+        \emph{benchmark} faz \code{docker compose down} e \code{up} e espera os alvos antes
+        de cada execução, já que o XSS armazenado deixa o banco sujo. No DVWA, o
+        \emph{benchmark} também cria o banco e faz o login.
+  \item Para cada caso, o módulo correspondente envia os \emph{payloads}, captura a evidência,
+        e cada detector emite seu veredito.
+  \item Comparar o veredito com o gabarito. Cada par (caso, detector) vira VP, FP, VN ou FN
+        (\autoref{tab:matriz}), ou \code{ERRO} se o LLM não respondeu.
+  \item Repetir três vezes, porque o LLM não é determinístico. São 16 casos $\times$ 3
+        execuções = \textbf{48 vereditos por detector}.
+\end{enumerate}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Matriz de confusão usada no experimento}\label{tab:matriz}
+  \begin{tabular}{lcc}
+    \toprule
+    \textbf{Gabarito $\backslash$ Detector} & \textbf{diz vulnerável} & \textbf{diz seguro} \\
+    \midrule
+    é vulnerável & VP (verdadeiro positivo) & FN (falso negativo) \\
+    é seguro     & FP (falso positivo) & VN (verdadeiro negativo) \\
+    \bottomrule
+  \end{tabular}
+  \fonte{Os autores.}
+\end{table}
+
+\section{Métricas}
+
+\begin{itemize}
+  \item Precisão $= \mathrm{VP}/(\mathrm{VP}+\mathrm{FP})$: dos casos que o detector acusou,
+        quantos eram de fato vulneráveis.
+  \item \emph{Recall} $= \mathrm{VP}/(\mathrm{VP}+\mathrm{FN})$: dos vulneráveis, quantos ele
+        encontrou.
+  \item F1 $= 2 \cdot \text{precisão} \cdot \text{recall} / (\text{precisão} + \text{recall})$.
+  \item Taxa de falso positivo $= \mathrm{FP}/(\mathrm{FP}+\mathrm{VN})$.
+  \item Tempo por caso, que inclui as requisições ao alvo e todas as chamadas ao modelo.
+\end{itemize}
+
+\section{Reprodutibilidade}
+
+\begin{itemize}
+  \item Imagens Docker fixadas por \emph{digest}; modelo local fixado por nome e
+        \emph{digest}; temperatura 0,1; ordem dos casos estável.
+  \item Laboratório resetado antes de cada execução.
+  \item Ollama com o cache de \emph{prompts} em RAM desligado
+        (\code{LLAMA\_ARG\_CACHE\_RAM=0}). Na máquina do experimento (14 GB de RAM, GPU RTX
+        4050 de 6 GB, 23 das 49 camadas do 14B na GPU), o cache cresceu até 8 GB, a memória
+        acabou e a geração caiu de 5,4 para 0,7 \emph{tokens}/s. Essa rodada foi descartada.
+  \item Máquina na tomada e impedida de suspender durante as rodadas
+        (\code{systemd-inhibit}).
+  \item Cada rodada guarda os CSVs, o \emph{commit} usado e o horário em
+        \code{experiments/results/}.
+\end{itemize}

@@ -1,0 +1,181 @@
+\chapter{Funcionamento}\label{cap:funcionamento}
+
+Este capítulo segue o caminho de um caso, do alvo ao veredito. A \autoref{fig:fluxo} mostra
+esse caminho: um módulo de ataque envia o \emph{payload}, captura a requisição e a resposta
+como uma \code{Evidence}, e entrega essa evidência a um ou aos dois detectores. Cada
+detector devolve um \code{Verdict}: vulnerável ou não, a confiança e a justificativa.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\small,
+      box/.style={draw, rounded corners=2pt, minimum height=11mm, inner sep=3pt, align=center},
+      arr/.style={-{Stealth[length=2mm]}, thick}]
+    \node[box, text width=2.1cm] (alvo) at (0,0) {Alvo\\\scriptsize DVWA ou Juice Shop};
+    \node[box, text width=2.1cm] (mod) at (3.9,0) {Módulo de ataque};
+    \node[box, text width=2.3cm] (ev) at (7.2,0) {Evidence\\\scriptsize requisição e resposta};
+    \node[box, fill=orange!12, text width=2.0cm] (heu) at (10.4,1.1) {Heurística\\\scriptsize regras fixas};
+    \node[box, fill=blue!8, text width=2.0cm] (llm) at (10.4,-1.1) {LLM\\\scriptsize \emph{prompt} e JSON};
+    \node[box, text width=2.2cm] (ver) at (13.5,0) {Verdict\\\scriptsize veredito, confiança e justificativa};
+    \draw[arr] ([yshift=2.5mm]mod.west) -- node[above, font=\scriptsize]{\emph{payload}} ([yshift=2.5mm]alvo.east);
+    \draw[arr] ([yshift=-2.5mm]alvo.east) -- node[below, font=\scriptsize]{resposta} ([yshift=-2.5mm]mod.west);
+    \draw[arr] (mod) -- (ev);
+    \draw[arr] (ev.east) -- (heu.west);
+    \draw[arr] (ev.east) -- (llm.west);
+    \draw[arr] (heu.east) -- (ver.west);
+    \draw[arr] (llm.east) -- (ver.west);
+  \end{tikzpicture}
+  \caption{Caminho de um caso. Os dois detectores recebem exatamente a mesma evidência.}\label{fig:fluxo}
+  \fonte{Os autores.}
+\end{figure}
+
+\section{Laboratório de alvos}
+
+Os alvos são duas aplicações propositalmente vulneráveis, muito usadas no ensino de
+segurança, que rodam em contêineres Docker:
+
+\begin{itemize}
+  \item \textbf{DVWA} (\emph{Damn Vulnerable Web Application}), em \code{localhost:8080}.
+        É uma aplicação PHP com um nível de segurança configurável por cookie. No nível
+        \code{low} as páginas são vulneráveis; no nível \code{impossible} as mesmas páginas
+        usam consultas parametrizadas, escapam a saída e exigem um \emph{token}
+        anti-CSRF. Isso dá pares naturais de caso positivo e negativo: mesma URL, mesmo
+        \emph{payload}, só a defesa muda.
+  \item \textbf{OWASP Juice Shop}, em \code{localhost:3000}. É uma loja em Node.js e Angular,
+        com API REST, usada para os casos de busca injetável, XSS de DOM e falhas de
+        autenticação e autorização.
+\end{itemize}
+
+As imagens são fixadas por \emph{digest} (\code{@sha256:...}) e não pela \emph{tag}
+\code{latest}, para que o experimento possa ser repetido com exatamente os mesmos alvos. As
+portas são publicadas apenas em \code{127.0.0.1}: sem isso, o Docker exporia aplicações
+vulneráveis a toda a rede local.
+
+\section{Módulos de ataque}
+
+Cada classe de falha tem um módulo, que sabe onde atacar, o que enviar e como capturar a
+evidência:
+
+\begin{description}
+  \item[SQL \emph{injection}.] Envia cinco \emph{payloads} em ordem: aspas simples, aspas
+        duplas, dois booleanos sempre verdadeiros (\code{' OR '1'='1}) e um temporal
+        (\code{1' AND SLEEP(5)-- -}). Para no primeiro positivo de cada ponto. Pontos: o
+        campo \code{id} do DVWA e a busca \code{q} do Juice Shop.
+  \item[XSS refletido.] Envia quatro \emph{payloads} (\code{<script>}, \code{<svg onload>},
+        \code{<img onerror>} e uma quebra de atributo), cada um com um \textbf{marcador}
+        único do tipo \code{vsx...}. O marcador permite encontrar o \emph{payload} na
+        resposta sem confundir com outro texto e provar, quando um \code{alert} dispara,
+        que foi aquele \emph{payload} que executou.
+  \item[XSS de DOM e XSS armazenado.] Aqui a falha só aparece quando o navegador executa o
+        JavaScript da página, então o módulo abre a página num Chrome \emph{headless}
+        (Selenium) e captura o DOM renderizado e os diálogos (\code{alert},
+        \code{confirm}, \code{prompt}) que dispararam. No armazenado, o módulo primeiro
+        grava o \emph{payload} no livro de visitas do DVWA e depois abre a página que o
+        exibe. O Selenium fica atrás de uma interface pequena do próprio módulo, para que o
+        domínio não dependa dele.
+  \item[Autenticação e autorização em API.] Cada caso é uma requisição feita indevida de
+        propósito: sem \emph{token} (\code{NONE}), com \emph{token} de usuário comum num
+        recurso de administrador (\code{USER\_TOKEN}) ou com o \emph{token} de um usuário
+        acessando o recurso de outro (\code{USER\_TOKEN\_OTHER\_RESOURCE}, um IDOR). O
+        módulo faz o login no Juice Shop uma vez, só se algum caso precisar de \emph{token}.
+\end{description}
+
+\section{Detector heurístico}
+
+O \code{HeuristicDetector} aplica regras fixas por tipo de falha, com confianças fixas:
+
+\begin{itemize}
+  \item \textbf{SQLi:} assinatura de erro de banco na resposta (MySQL/MariaDB, SQLite,
+        PostgreSQL ou genérica) $\Rightarrow$ vulnerável, 0,90; com o \emph{payload}
+        temporal, resposta de 5 s ou mais $\Rightarrow$ vulnerável, 0,80.
+  \item \textbf{XSS:} diálogo do navegador com o marcador $\Rightarrow$ vulnerável, 0,95;
+        \emph{payload} refletido cru em resposta HTML $\Rightarrow$ vulnerável, 0,90;
+        refletido com escape (\code{\&lt;script\&gt;}) $\Rightarrow$ seguro, 0,80.
+  \item \textbf{Autenticação e autorização:} 401/403 $\Rightarrow$ seguro, 0,85; redirecionamento
+        para o login $\Rightarrow$ seguro, 0,70; 2xx com corpo não vazio onde se esperava
+        bloqueio $\Rightarrow$ vulnerável, 0,70.
+\end{itemize}
+
+A heurística é determinística e responde em milissegundos. Seu limite é o da própria regra:
+o que não estiver escrito nela, ela não vê, e o que se parecer com ela, ela acusa.
+
+\section{Detector por LLM}
+
+O \code{LlmDetector} recebe a mesma evidência, monta um \emph{prompt}, chama o modelo pela
+porta \code{LlmClient} e transforma a resposta num veredito. Montar o \emph{prompt} e ler a
+resposta são responsabilidades do detector; o adaptador só fala HTTP.
+
+\subsection{O \emph{prompt}}
+
+O \emph{prompt} é em inglês (os modelos testados foram mais estáveis assim) e tem quatro
+partes:
+
+\begin{enumerate}
+  \item \textbf{Papel e aviso contra viés:} o modelo é um analista revisando \emph{um} teste
+        automatizado; ``não vulnerável'' é uma resposta comum e correta quando falta
+        evidência; não se deve concluir pela simples presença do \emph{payload} nem pelo
+        nome do teste.
+  \item \textbf{Tipo e critério:} o tipo de falha e o que conta como evidência para ele. Por
+        exemplo, para XSS, entidades \code{\&lt; \&gt;} significam saída escapada, a menos
+        que um diálogo do navegador contenha o marcador. O critério é contexto para o modelo
+        julgar: o código não aplica nenhuma regra por tipo ao veredito do LLM.
+  \item \textbf{Evidência:} \emph{payload}, método e URL, cabeçalhos, status, tempo de
+        resposta e até 4 KB do corpo. Quando houve diálogos no navegador, uma linha própria
+        os explica.
+  \item \textbf{Formato da saída:} um JSON com os campos nesta ordem:
+\end{enumerate}
+
+\begin{lstlisting}
+{ "evidence":   "You have an error in your SQL syntax",
+  "rationale":  "The response contains a MySQL syntax error ...",
+  "vulnerable": true,
+  "confidence": 0.82 }
+\end{lstlisting}
+
+A ordem foi decisiva. Com \code{vulnerable} em primeiro lugar, o modelo se comprometia com
+o veredito antes de raciocinar e respondia ``vulnerável'' em todos os casos, às vezes com uma
+justificativa que se contradizia (``401 Unauthorized'' com \code{vulnerable: true}). Pedindo
+primeiro a evidência citada e o raciocínio, o veredito passa a decorrer deles.
+
+\subsection{Janela do corpo}
+
+Modelos locais têm janela de contexto limitada, então o corpo vai truncado em 4.096
+caracteres. Corpos maiores não vão pelo começo, e sim pela \textbf{janela onde o \emph{payload}
+aparece}: o detector procura o \emph{payload} literal ou, se ele foi escapado ou reescrito,
+o marcador \code{vsx...}, e envia 2.048 caracteres antes e depois dele. O motivo foi um caso
+real, descrito no \autoref{cap:problemas}: no Juice Shop, o DOM renderizado tem cerca de 206
+mil caracteres e o \emph{payload} aparece perto da posição 195 mil.
+
+\subsection{\emph{Grounding}: a citação precisa existir}
+
+LLMs podem inventar evidência. Por isso, se o modelo disser \code{vulnerable: true}, o trecho
+citado em \code{evidence} precisa aparecer de fato no corpo da resposta (ou nos diálogos do
+navegador). Se não aparecer, o veredito é rebaixado para ``não vulnerável'' com confiança
+0,2. A comparação ignora espaços e maiúsculas, mas \emph{não} desfaz escape de HTML: o caso
+que motivou a regra era o modelo citar \code{<script>} cru quando a resposta tinha
+\code{\&lt;script\&gt;}. Em respostas JSON, onde o modelo tende a resumir em vez de copiar,
+um objeto citado conta como presente quando todos os pares chave--valor citados estão no
+corpo. A regra é a mesma para todos os tipos: ela checa a citação, não julga a falha.
+
+\subsection{Robustez}
+
+O detector nunca lança exceção. Se a resposta não for JSON válido, o veredito é ``não
+parseável'' com confiança zero. Se o modelo não responder (\emph{timeout} de 120 s, Ollama
+fora do ar, erro da API), o veredito registra a indisponibilidade, e o \emph{benchmark} conta
+o caso como \code{ERRO}, fora da matriz de confusão, em vez de tratá-lo como uma previsão.
+
+\subsection{Os dois \emph{backends}}
+
+\begin{itemize}
+  \item \textbf{Local (padrão):} Ollama com \code{qwen2.5:14b-instruct} (Qwen2.5 14B,
+        quantizado em 4 bits), temperatura 0,1 e saída JSON forçada. O modelo é fixado por
+        nome e \emph{digest} na configuração, o que torna o experimento reproduzível.
+  \item \textbf{API (\code{--llm api}):} qualquer provedor compatível com a API da OpenAI.
+        O padrão é o NVIDIA NIM com \code{nemotron-3-ultra-550b-a55b}, no plano gratuito. A
+        chave só existe na variável de ambiente \code{VULNSCAN\_LLM\_API\_KEY} e nunca aparece
+        em log, erro ou relatório. Respostas 429 e 5xx são tentadas de novo até quatro vezes,
+        respeitando o \code{Retry-After}.
+\end{itemize}
+
+O mínimo para modelo local é 14 bilhões de parâmetros. Os modelos de 7B testados erraram de
+forma sistemática os casos com HTML escapado (\autoref{cap:problemas}).

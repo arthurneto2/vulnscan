@@ -1,0 +1,105 @@
+%%==============================================================
+%% Relatório técnico do vulnscan — SIN 451, UFV Campus de Rio Paranaíba
+%% Formatação: modelo de TCC de Sistemas de Informação da UFV-CRP
+%% (Rodrigo Smarzaro, 2014), via abntex2-UFV.sty sem alterações.
+%% Compilar com pdflatex (duas vezes, para o sumário).
+%%==============================================================
+
+\documentclass[
+	12pt,
+	openright,
+	oneside,
+	a4paper,
+	sumario=tradicional,
+	english,
+	brazil,
+	]{abntex2}
+
+\usepackage{abntex2-UFV}        % margens, recuo, capa e folha de rosto da UFV
+\usepackage{lmodern}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{indentfirst}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,backgrounds}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  frame=single,
+  framesep=4pt,
+  rulecolor=\color{gray!60},
+  backgroundcolor=\color{gray!6},
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {ã}{{\~a}}1 {õ}{{\~o}}1 {ç}{{\c{c}}}1 {ê}{{\^e}}1 {â}{{\^a}}1 {ô}{{\^o}}1
+           {—}{{---}}1 {…}{{\ldots}}1 {×}{{$\times$}}1
+}
+
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{3em}  % evita linhas estouradas com nomes de código
+\sloppy
+
+% ---
+% Dados da capa e da folha de rosto
+% ---
+\titulo{vulnscan: detecção de vulnerabilidades web por heurística e por LLM, com avaliação empírica}
+\autor{[Autores]}
+\local{Rio Paranaíba}
+\data{2026}
+\orientador{[Professor(a)]}
+\instituicao{Universidade Federal de Viçosa}
+\campus{\emph{Campus} de Rio Paranaíba}
+\curso{Sistemas de Informação}
+\preambulo{Relatório técnico apresentado à disciplina SIN 451 da Universidade Federal de Viçosa, \emph{Campus} de Rio Paranaíba, como trabalho final.}
+
+\makeatletter
+\hypersetup{
+		pdftitle={\@title},
+		pdfauthor={\@author},
+		pdfcreator={LaTeX with abnTeX2},
+		colorlinks=true,
+		linkcolor=black,
+		citecolor=black,
+		urlcolor=blue,
+		bookmarksdepth=4
+}
+\makeatother
+
+\begin{document}
+\frenchspacing
+
+\pretextual
+\imprimircapa
+\imprimirfolhaderosto
+
+\pdfbookmark[0]{\contentsname}{toc}
+\tableofcontents*
+\cleardoublepage
+
+\textual
+\include{capitulos/01-introducao}
+\include{capitulos/02-visao-geral}
+\include{capitulos/03-construcao}
+\include{capitulos/04-funcionamento}
+\include{capitulos/05-experimento}
+\include{capitulos/06-resultados}
+\include{capitulos/07-problemas}
+\include{capitulos/08-limitacoes}
+\include{capitulos/09-conclusao}
+
+\postextual
+\begin{apendicesenv}
+\partapendices
+\include{capitulos/a-gabarito}
+\include{capitulos/b-reproducao}
+\end{apendicesenv}
+
+\end{document}

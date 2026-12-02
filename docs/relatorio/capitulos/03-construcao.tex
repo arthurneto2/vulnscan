@@ -1,0 +1,145 @@
+\chapter{Construção}\label{cap:construcao}
+
+\section{Processo de desenvolvimento}
+
+O desenvolvimento seguiu um fluxo fixo para toda tarefa, registrado no próprio repositório:
+
+\begin{enumerate}
+  \item \textbf{Especificação e plano antes do código.} Cada tarefa ou \emph{issue} ganhou
+        uma pasta em \code{docs/tasks/} com um \code{spec.md} (o quê e por quê, critérios de
+        aceite verificáveis) e um \code{plan.md} (passos pequenos, cada um com o teste a
+        escrever primeiro). O plano era aprovado antes da implementação.
+  \item \textbf{Desenvolvimento guiado por testes (TDD).} Nenhum código de produção foi
+        escrito sem um teste falhando antes: primeiro o teste que falha pelo motivo
+        esperado, depois o mínimo para passar, depois a limpeza.
+  \item \textbf{\emph{Pull requests} revisados.} Cada tarefa virou uma \emph{branch} e um
+        PR, aprovado e integrado manualmente.
+  \item \textbf{Integração contínua.} Um \emph{workflow} do GitHub Actions roda
+        \code{mvn clean verify} em todo PR; outro publica o \emph{release} quando uma
+        \emph{tag} de versão é enviada.
+\end{enumerate}
+
+Os testes nunca usam a rede real nem a IA real. As portas de saída entram como dublês
+escritos à mão; os adaptadores de HTTP e de LLM são testados contra um servidor HTTP local,
+em processo, que devolve respostas fixas.
+
+A \autoref{tab:numeros} resume o tamanho do projeto ao final.
+
+\begin{table}[htbp]
+  \centering
+  \caption{O projeto em números}\label{tab:numeros}
+  \begin{tabular}{lr}
+    \toprule
+    Período de desenvolvimento & 27/10 a 17/11/2026 \\
+    \emph{Commits} & 212 \\
+    \emph{Pull requests} integrados & 46 \\
+    Pastas de especificação e plano (\code{docs/tasks/}) & 45 \\
+    Testes automatizados (JUnit 5) & 402 \\
+    Classes de produção / linhas & 63 / 4.124 \\
+    Linhas de código de teste & 6.446 \\
+    \bottomrule
+  \end{tabular}
+  \fonte{Repositório do projeto (\code{git log}, GitHub e relatórios do Maven Surefire).}
+\end{table}
+
+\section{Tecnologias}
+
+\begin{itemize}
+  \item \textbf{Java 21}, com \code{record} para os modelos de valor e \code{enum}/\code{sealed}
+        para hierarquias fechadas. Build com Maven; o \emph{plugin} \emph{shade} gera um
+        único \code{vulnscan.jar}.
+  \item \textbf{picocli} para a CLI, \textbf{Jackson} para JSON e YAML, \textbf{jsoup} para
+        HTML e \textbf{Selenium} com Chrome \emph{headless} para os casos que precisam de
+        navegador.
+  \item \textbf{JUnit 5}, sem \emph{framework} de \emph{mocks}: dublês escritos à mão.
+  \item \textbf{Docker Compose} para o laboratório de alvos e \textbf{Ollama} para rodar o
+        LLM localmente.
+\end{itemize}
+
+\section{Arquitetura}
+
+O sistema segue a arquitetura hexagonal (\emph{ports and adapters}). O domínio fica no
+centro e não conhece rede, disco, navegador nem IA: ele fala com o mundo só por três
+interfaces, as \emph{portas} \code{HttpClient}, \code{LlmClient} e \code{ReportWriter}. Os
+\emph{adaptadores} implementam essas portas. Toda a ligação entre as partes é feita à mão
+numa raiz de composição (\code{Container}), sem \emph{framework} de injeção de dependência.
+A \autoref{fig:arquitetura} mostra as camadas.
+
+\begin{figure}[htbp]
+  \centering
+  \begin{tikzpicture}[
+      font=\small,
+      box/.style={draw, rounded corners=2pt, minimum height=9mm, inner sep=4pt, align=center},
+      port/.style={box, fill=gray!15, minimum width=3.6cm},
+      adp/.style={box, fill=blue!8, minimum width=3.6cm, font=\footnotesize},
+      dom/.style={box, fill=orange!12},
+      arr/.style={-{Stealth[length=2mm]}, thick}]
+    \node[box] (cli) at (-3.9,0) {CLI\\\scriptsize picocli};
+    \node[box] (app) at (1.3,0) {Aplicação\\\scriptsize ScanService, BenchmarkService, Container};
+    \node[dom, text width=11.6cm] (dom) at (0,-2.1) {\textbf{Domínio}\\[2pt]
+       \scriptsize Scanner \quad VulnModule (SQLi, XSS, XSS de DOM, XSS armazenado, API) \\
+       \scriptsize Detector (HeuristicDetector, LlmDetector) \\
+       \scriptsize modelos: Evidence, Verdict, Finding};
+    \node[port] (phttp) at (-4.1,-4.2) {porta \code{HttpClient}};
+    \node[port] (pllm)  at (0,-4.2)    {porta \code{LlmClient}};
+    \node[port] (prep)  at (4.1,-4.2)  {porta \code{ReportWriter}};
+    \node[adp] (ahttp) at (-4.1,-6.0) {JdkHttpClient};
+    \node[adp] (allm)  at (0,-6.0)    {OllamaClient\\OpenAiCompatibleClient};
+    \node[adp] (arep)  at (4.1,-6.0)  {Markdown, JSON e\\HTML ReportWriter};
+    \draw[arr] (cli) -- (app);
+    \draw[arr] (app) -- (app |- dom.north);
+    \draw[arr] (dom.south -| phttp) -- (phttp);
+    \draw[arr] (dom.south -| pllm) -- (pllm);
+    \draw[arr] (dom.south -| prep) -- (prep);
+    \draw[arr, dashed] (ahttp) -- node[right, font=\scriptsize]{implementa} (phttp);
+    \draw[arr, dashed] (allm) -- (pllm);
+    \draw[arr, dashed] (arep) -- (prep);
+  \end{tikzpicture}
+  \caption{Camadas do vulnscan. As setas apontam para dentro: os adaptadores conhecem as
+  portas, e o domínio nunca conhece os adaptadores.}\label{fig:arquitetura}
+  \fonte{Os autores.}
+\end{figure}
+
+A arquitetura serve diretamente ao experimento. Comparar heurística e LLM é trocar a
+implementação da interface \code{Detector}; o resto do caminho (o módulo que ataca, a
+requisição enviada, a evidência capturada) é exatamente o mesmo para os dois. Também foi o
+que permitiu acrescentar um segundo provedor de IA (via API) escrevendo só um adaptador
+novo, sem tocar no domínio.
+
+A regra de dependência é verificada por um teste automatizado
+(\code{DependencyRuleChecker}): ele falha se uma classe do domínio importar um adaptador,
+uma biblioteca externa ou as APIs de rede e disco do JDK. Há uma exceção registrada: o
+Jackson, usado pelo \code{LlmDetector} para ler o JSON devolvido pelo modelo.
+
+\section{Linha do tempo}
+
+A \autoref{tab:linha} resume a ordem de construção, a partir dos PRs integrados.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Linha do tempo do desenvolvimento}\label{tab:linha}
+  \begin{tabularx}{\textwidth}{lX}
+    \toprule
+    \textbf{Data} & \textbf{Entregas (PRs)} \\
+    \midrule
+    27--28/10 & Regra de dependência, cliente HTTP, \code{Scanner}, relatório em Markdown,
+                raiz de composição, CLI \code{scan}, módulo de fumaça e regras heurísticas de
+                SQLi: o circuito completo funcionando de ponta a ponta (\#28--\#36). \\
+    04/11 & Módulos de SQLi, XSS refletido, XSS armazenado e de DOM (Selenium) e API;
+            regras heurísticas de XSS e de autenticação; cliente do Ollama, \code{LlmDetector},
+            opção \code{--detector}; gabarito, \emph{benchmark}, relatórios JSON e HTML,
+            imagens Docker fixadas e CI (\#38--\#56). \\
+    05/11 & Distribuição por \emph{release}; correção do falso positivo do LLM e troca do
+            modelo de 7B para 14B (\#57, \#64, \#66). \\
+    11/11 & IA via API, opção \code{--llm api} (\#67). \\
+    16--17/11 & Correções do experimento: banco e token anti-CSRF do DVWA, janela do corpo
+                no \emph{prompt}, \emph{reset} automático do laboratório, falha do LLM como
+                \code{ERRO}, novo par de XSS de DOM, \emph{retry} da API, diálogos do
+                navegador no \emph{prompt} e a correção da regressão causada por eles;
+                rodada de referência (\#69--\#85). \\
+    17/11 & Robustez e acabamento: falha de um módulo não derruba o scan, portas do
+            laboratório só em \code{127.0.0.1}, versão 0.2.0 (\#86--\#89). \\
+    \bottomrule
+  \end{tabularx}
+  \fonte{PRs integrados no GitHub.}
+\end{table}

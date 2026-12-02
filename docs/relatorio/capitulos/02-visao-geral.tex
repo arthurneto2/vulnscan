@@ -1,0 +1,66 @@
+\chapter{Visão geral do sistema}\label{cap:visao}
+
+O vulnscan é uma aplicação de linha de comando distribuída como um único arquivo
+\code{vulnscan.jar}. A versão descrita aqui é a 0.2.0, publicada como \emph{release} no
+GitHub. Ela tem dois subcomandos: \code{scan} e \code{benchmark}.
+
+\section{O subcomando \texttt{scan}}
+
+O \code{scan} ataca um alvo e gera um relatório. O usuário escolhe os módulos de ataque, o
+detector e o formato de saída:
+
+\begin{lstlisting}
+java -jar vulnscan.jar scan --target http://localhost:8080 --module sqli \
+     --detector both --header "Cookie: PHPSESSID=<sessão>; security=low" \
+     --out relatorio.md
+\end{lstlisting}
+
+\begin{itemize}
+  \item \code{--module}: \code{sqli}, \code{xss}, \code{xss-dom}, \code{xss-stored} e
+        \code{api}; repetível. Sem a opção, roda todos.
+  \item \code{--detector}: \code{heuristic} (padrão), \code{llm} ou \code{both}. Com
+        \code{both}, cada achado aparece com o veredito de cada detector.
+  \item \code{--llm}: \code{ollama} (padrão, local) ou \code{api} (provedor compatível com
+        a API da OpenAI).
+  \item \code{--format}: \code{md} (padrão), \code{json} ou \code{html}.
+  \item \code{--header}: cabeçalho enviado em toda requisição, por exemplo o cookie de uma
+        sessão autenticada.
+\end{itemize}
+
+Cada achado do relatório traz o tipo e a severidade da falha, o veredito com a confiança e o
+detector que o emitiu, a justificativa, o \emph{payload} usado e a requisição e a resposta
+reais. O trecho abaixo é de uma execução real no DVWA, no nível \code{low}:
+
+\begin{lstlisting}
+### 1. SQL_INJECTION — HIGH
+- Veredito: vulnerável (confiança 0.90, detector `heuristic`)
+- Justificativa: assinatura de erro de SQL na resposta: MySQL
+- Payload: `sqli-quote-single` — aspas simples após valor válido
+
+### 2. SQL_INJECTION — HIGH
+- Veredito: vulnerável (confiança 1.00, detector `llm`)
+- Justificativa: The response body contains a clear SQL syntax error
+  message, indicating that the payload caused an error in the SQL query.
+\end{lstlisting}
+
+Os códigos de saída seguem uma convenção simples: \code{0} quando o scan termina, \code{1}
+em erro de uso (argumento inválido) e \code{2} em erro de execução. Se um módulo falha (por
+exemplo, o login da API não está disponível), os outros continuam, o relatório sai parcial
+com a falha registrada e o código de saída é \code{2}, para que um script não confunda o
+relatório parcial com um scan completo.
+
+\section{O subcomando \texttt{benchmark}}
+
+O \code{benchmark} roda o experimento: lê o gabarito, executa cada caso com os dois
+detectores, compara os vereditos com a resposta esperada e grava as métricas em CSV.
+
+\begin{lstlisting}
+java -jar vulnscan.jar benchmark --ground-truth experiments/ground_truth.yaml \
+     --runs 3 --reset --out experiments/results/<rodada>
+\end{lstlisting}
+
+Com \code{--reset}, o próprio \emph{benchmark} derruba e sobe de novo o laboratório antes de
+cada execução, porque o XSS armazenado deixa o banco do alvo sujo. A saída é um
+\code{run-<n>.csv} por execução, com uma linha por par (caso, detector), e um
+\code{summary.csv} com a matriz de confusão e as métricas por tipo de falha e no total. O
+experimento é detalhado no \autoref{cap:experimento}.

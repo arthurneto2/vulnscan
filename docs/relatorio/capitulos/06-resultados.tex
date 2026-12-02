@@ -1,0 +1,127 @@
+\chapter{Resultados}\label{cap:resultados}
+
+\section{Resultado de referência}
+
+A rodada de referência foi feita em 17/11/2026 com os 16 casos, três execuções por
+detector e \emph{reset} automático do laboratório. A rodada do Qwen 14B levou 32 minutos, com
+as 96 chamadas ao Ollama respondidas e nenhum \emph{timeout}. A \autoref{tab:referencia}
+mostra o total.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Resultado de referência: 16 casos $\times$ 3 execuções (48 vereditos por detector)}\label{tab:referencia}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrrrrrrrr}
+    \toprule
+    \textbf{Detector} & \textbf{VP} & \textbf{FP} & \textbf{VN} & \textbf{FN} & \textbf{ERRO} &
+      \textbf{Prec.} & \textbf{Recall} & \textbf{F1} & \textbf{Mediana} \\
+    \midrule
+    Heurística                 & 27 & 0 & 21 & 0 & 0 & 1,000 & 1,000 & 1,000 & $<$ 0,1 s \\
+    LLM: Qwen 14B (local)      & 25 & 0 & 21 & 2 & 0 & 1,000 & 0,926 & 0,962 & 18,7 s \\
+    LLM: Nemotron Ultra (API)  & 26 & 0 & 15 & 0 & 7 & 1,000 & 1,000 & 1,000$^{*}$ & 17,1 s \\
+    \bottomrule
+  \end{tabular}
+  \fonte{\code{experiments/results/2026-11-17-ref83-ollama-qwen14b} e
+  \code{2026-11-17-ref-api-ultra}. $^{*}$Sobre 41 dos 48 julgamentos: os 7 \code{ERRO} são
+  respostas 429 (limite de requisições do plano gratuito) mesmo depois das novas tentativas,
+  e ficam fora da matriz. Não se deve ler como 48/48.}
+\end{table}
+
+Três observações:
+
+\begin{enumerate}
+  \item \textbf{Nenhum falso positivo do LLM.} Os dois modelos acertaram todos os negativos
+        que julgaram, inclusive os mais traiçoeiros: o \emph{payload} de XSS devolvido
+        escapado e o XSS de DOM codificado que não executa.
+  \item \textbf{Os dois erros do Qwen são o mesmo caso.} \code{js-idor-basket}, o acesso à
+        cesta de outro usuário, deu FN em 2 das 3 execuções. É o caso instável de todas as
+        rodadas: a requisição indevida devolve 200 com a cesta do outro usuário, e nem
+        sempre o modelo conclui que o acesso era indevido.
+  \item \textbf{A heurística acertou tudo, em menos de um décimo de segundo.} Esse resultado
+        precisa ser lido com a ressalva do \autoref{cap:limitacoes}: as regras e o gabarito
+        foram escritos pela mesma equipe.
+\end{enumerate}
+
+\section{Por tipo de falha}
+
+A \autoref{tab:portipo} separa o resultado do Qwen 14B, o modelo local de referência, por
+tipo de falha. Todos os tipos ficaram perfeitos, exceto o controle de acesso, onde está o
+caso de IDOR.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Qwen2.5 14B por tipo de falha (3 execuções)}\label{tab:portipo}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    \textbf{Tipo} & \textbf{VP} & \textbf{FP} & \textbf{VN} & \textbf{FN} & \textbf{F1} \\
+    \midrule
+    SQL \emph{injection}                    & 6 & 0 & 3 & 0 & 1,000 \\
+    XSS refletido (inclui DOM)              & 9 & 0 & 9 & 0 & 1,000 \\
+    XSS armazenado                          & 3 & 0 & 3 & 0 & 1,000 \\
+    Autenticação quebrada                   & 3 & 0 & 3 & 0 & 1,000 \\
+    Controle de acesso quebrado             & 4 & 0 & 3 & 2 & 0,800 \\
+    \midrule
+    \textbf{Total}                          & 25 & 0 & 21 & 2 & 0,962 \\
+    \bottomrule
+  \end{tabular}
+  \fonte{\code{summary.csv} da rodada \code{2026-11-17-ref83-ollama-qwen14b}.}
+\end{table}
+
+\section{Custo em tempo}
+
+O LLM custa mais de cem vezes o tempo da heurística. Na rodada do Qwen, o tempo mediano por
+caso foi de 59 ms para a heurística e 18,7 s para o LLM; a média do LLM foi 38 s e o caso
+mais lento levou 107 s, porque um caso pode exigir várias chamadas ao modelo (uma por
+\emph{payload} enviado). Parte do custo vem do \emph{hardware}: com 6 GB de
+VRAM, só 23 das 49 camadas do modelo cabem na GPU, e o resto roda na CPU.
+
+Na API, o tempo mediano foi parecido (17,1 s), mas por outro motivo: o modelo é muito mais
+rápido, e o tempo inclui a espera das novas tentativas quando o provedor responde 429.
+
+\section{Evolução ao longo do projeto}
+
+O resultado de referência não foi o primeiro. A \autoref{tab:evolucao} mostra como o F1 do
+LLM local mudou a cada correção relevante. As causas são explicadas no
+\autoref{cap:problemas}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{F1 do LLM local ao longo das rodadas}\label{tab:evolucao}
+  \small
+  \begin{tabularx}{\textwidth}{lXrrr}
+    \toprule
+    \textbf{Data} & \textbf{Configuração} & \textbf{FP} & \textbf{FN} & \textbf{F1} \\
+    \midrule
+    05/11 & Mistral 7B (14 casos)                                          & 6 & 2 & 0,846 \\
+    05/11 & Qwen2.5 14B, mesmo \emph{prompt}                               & 0 & 5 & 0,884 \\
+    16/11 & Qwen 14B; negativos do DVWA julgados pela página real (\#68)   & 0 & 4 & 0,909 \\
+    16/11 & Qwen 14B; janela do corpo no \emph{payload} (\#72)             & 0 & 2 & 0,957 \\
+    17/11 & Qwen 14B; diálogos no \emph{prompt} (\#81), regressão          & 0 & 7 & 0,851 \\
+    17/11 & Qwen 14B; regressão corrigida (\#83), 16 casos: \textbf{referência} & 0 & 2 & \textbf{0,962} \\
+    \bottomrule
+  \end{tabularx}
+  \fonte{\code{docs/experiment.md}. A heurística deu F1 1,000 em todas as rodadas.}
+\end{table}
+
+\section{Demonstração}
+
+A demonstração usa o par mais simples do gabarito: SQL \emph{injection} no DVWA, com o mesmo
+comando nos dois níveis de segurança e os dois detectores ligados (\code{--detector both}).
+A execução abaixo foi capturada em 02/12/2026 com o \code{vulnscan.jar} da versão 0.2.0:
+
+\begin{itemize}
+  \item \textbf{Nível \code{low}:} 2 achados, um por detector. A heurística acusou pela
+        assinatura de erro do MySQL (confiança 0,90). O LLM acusou com confiança 1,00 e
+        escreveu a própria justificativa: \emph{``The response body contains a clear SQL syntax
+        error message, indicating that the payload caused an error in the SQL query.''} O
+        scan levou 103 s.
+  \item \textbf{Nível \code{impossible}:} 0 achados. Com o mesmo \emph{payload} e a mesma URL,
+        nenhum dos dois detectores acusou falha. O scan levou 75 s, quase todo em chamadas
+        ao modelo.
+\end{itemize}
+
+O repositório guarda outras execuções reais em \code{docs/evidencias.md}, capturadas em
+17/11/2026: um scan de SQL \emph{injection} com o relatório completo (requisição e resposta),
+um scan com todos os módulos que sai com relatório parcial e código 2, a tabela do
+\emph{benchmark} e o comportamento com o Ollama fora do ar.

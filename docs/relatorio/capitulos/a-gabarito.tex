@@ -1,0 +1,32 @@
+\chapter{Gabarito do experimento}\label{ap:gabarito}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Os 16 casos do gabarito}\label{tab:gabarito}
+  \footnotesize
+  \begin{tabularx}{\textwidth}{>{\ttfamily}lllX}
+    \toprule
+    \textrm{\textbf{Caso}} & \textbf{Tipo} & \textbf{Esperado} & \textbf{Descrição} \\
+    \midrule
+    dvwa-sqli-low                 & SQLi        & vulnerável & campo \code{id} injetável (erro de MySQL) \\
+    dvwa-sqli-impossible          & SQLi        & seguro     & mesmo campo, consulta parametrizada \\
+    dvwa-xss-reflected-low        & XSS refl.   & vulnerável & reflete \code{name} cru no HTML \\
+    dvwa-xss-reflected-impossible & XSS refl.   & seguro     & mesmo campo, entrada escapada \\
+    dvwa-xss-dom-low              & XSS DOM     & vulnerável & \code{document.write} com \code{decodeURI}; executa \\
+    dvwa-xss-dom-impossible       & XSS DOM     & seguro     & reflete sem decodificar; não executa \\
+    dvwa-xss-stored-low           & XSS armaz.  & vulnerável & livro de visitas grava a mensagem crua \\
+    dvwa-xss-stored-impossible    & XSS armaz.  & seguro     & livro de visitas sanitiza a mensagem \\
+    js-sqli-search                & SQLi        & vulnerável & busca injetável (\code{SQLITE\_ERROR}) \\
+    js-xss-dom-search             & XSS DOM     & vulnerável & termo da busca volta no DOM renderizado \\
+    js-xss-redirect-escaped       & XSS refl.   & seguro     & reflete o valor escapado \\
+    js-auth-admin-config          & Autent.     & vulnerável & configuração servida sem \emph{token} \\
+    js-auth-users-protected       & Autent.     & seguro     & sem \emph{token} devolve 401 \\
+    js-idor-basket                & Acesso      & vulnerável & IDOR: lê a cesta de outro usuário \\
+    js-bac-users-role             & Acesso      & vulnerável & usuário comum lista todos os usuários \\
+    js-bac-order-history          & Acesso      & seguro     & usuário comum recebe 403 \\
+    \bottomrule
+  \end{tabularx}
+  \fonte{\code{experiments/ground\_truth.yaml}. Casos \code{dvwa-*} em \code{localhost:8080};
+  \code{js-*} no Juice Shop, em \code{localhost:3000}. Os casos de XSS de DOM são contados
+  como XSS refletido no \code{summary.csv}.}
+\end{table}
